@@ -1,6 +1,5 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "./samples/node-api";
 import "./index.scss";
 import AppContainer from "./AppContainer";
 
@@ -11,3 +10,4 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 );
 
 postMessage({ payload: "removeLoading" }, "*");
+

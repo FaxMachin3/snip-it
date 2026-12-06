@@ -1,7 +1,8 @@
-import { app, BrowserWindow, shell, ipcMain } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
+import { pathToFileURL } from 'node:url'
 import { release } from 'node:os'
 import { join } from 'node:path'
-import { update } from './update'
+import { registerHandlers } from './update'
 
 // The built directory structure
 //
@@ -47,11 +48,10 @@ async function createWindow() {
     icon: join(process.env.VITE_PUBLIC, 'favicon.ico'),
     webPreferences: {
       preload,
-      // Warning: Enable nodeIntegration and disable contextIsolation is not secure in production
-      // Consider using contextBridge.exposeInMainWorld
-      // Read more on https://www.electronjs.org/docs/latest/tutorial/context-isolation
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
     },
   })
 
@@ -70,15 +70,21 @@ async function createWindow() {
 
   // Make all links open with the browser, not with the application
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https:')) shell.openExternal(url)
+    try { if (new URL(url).protocol === 'https:') void shell.openExternal(url); } catch { /* invalid link */ }
     return { action: 'deny' }
   })
 
-  // Apply electron-updater
-  update(win)
+  // Block top-level navigation; external HTTPS links open only in the system browser.
+  win.webContents.on('will-navigate', (event, destination) => {
+    if (destination !== (url || pathToFileURL(indexHtml).href)) event.preventDefault();
+  });
+  win.on('closed', () => { win = null; });
 }
 
-app.whenReady().then(createWindow)
+app.whenReady().then(() => {
+  registerHandlers(() => win, url || pathToFileURL(indexHtml).href);
+  return createWindow();
+})
 
 app.on('window-all-closed', () => {
   win = null
@@ -99,23 +105,6 @@ app.on('activate', () => {
     allWindows[0].focus()
   } else {
     createWindow()
-  }
-})
-
-// New window example arg: new windows url
-ipcMain.handle('open-win', (_, arg) => {
-  const childWindow = new BrowserWindow({
-    webPreferences: {
-      preload,
-      nodeIntegration: true,
-      contextIsolation: false,
-    },
-  })
-
-  if (process.env.VITE_DEV_SERVER_URL) {
-    childWindow.loadURL(`${url}#${arg}`)
-  } else {
-    childWindow.loadFile(indexHtml, { hash: arg })
   }
 })
 

@@ -1,5 +1,4 @@
 import { useReducer, useMemo, createContext, useEffect } from "react";
-import { ipcRenderer } from "electron";
 
 import { message } from "antd";
 import { languages } from "@/constants";
@@ -163,11 +162,12 @@ export const useAppContext = (jsonStore: APP_REDUCER) => {
   ]);
 
   useEffect(() => {
-    ipcRenderer
-      .invoke("set-store", JSON.stringify(appState))
+    window.snipIt
+      .setStore(JSON.stringify(appState))
       .then(() => console.log("store updated"))
       .catch(console.error); // TODO: decide what to do here
   }, [appState]);
 
   return appContext;
 };
+

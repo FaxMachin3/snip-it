@@ -10,7 +10,6 @@ import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 
 import App from "./App";
-import { ipcRenderer } from "electron";
 import { APP_REDUCER, CRUD_MODE } from "./types";
 import { languages } from "@/constants";
 import { initialState } from "./hooks/useAppContext";
@@ -37,10 +36,6 @@ loader.config({ monaco });
 
 loader.init().then(() => console.log("loader initiated"));
 
-console.log(
-  "[App.tsx]",
-  `Hello world from Electron ${process.versions.electron}!`
-);
 
 function AppContainer() {
   const [jsonStore, setJsonStore] = useState<APP_REDUCER | null>(null);
@@ -48,7 +43,7 @@ function AppContainer() {
   useEffect(() => {
     (async () => {
       try {
-        const payload = await ipcRenderer.invoke("get-store");
+        const payload = await window.snipIt.getStore();
         if (!payload) throw new Error("App state not defined");
         setJsonStore(JSON.parse(payload));
       } catch (error) {
@@ -64,3 +59,4 @@ function AppContainer() {
 }
 
 export default AppContainer;
+

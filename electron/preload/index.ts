@@ -1,3 +1,23 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+const subscribe = (channel: string, callback: (payload: any) => void) => {
+  const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => callback(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+// Expose operations, never the Electron object, sender, arbitrary channels, or filesystem APIs.
+contextBridge.exposeInMainWorld('snipIt', Object.freeze({
+  getStore: () => ipcRenderer.invoke('get-store'),
+  setStore: (value: string) => ipcRenderer.invoke('set-store', value),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  startDownload: () => ipcRenderer.invoke('start-download'),
+  quitAndInstall: () => ipcRenderer.invoke('quit-and-install'),
+  onUpdateAvailable: (callback: (payload: any) => void) => subscribe('update-can-available', callback),
+  onUpdateError: (callback: (payload: any) => void) => subscribe('update-error', callback),
+  onDownloadProgress: (callback: (payload: any) => void) => subscribe('download-progress', callback),
+  onUpdateDownloaded: (callback: () => void) => subscribe('update-downloaded', callback),
+}));
+
 function domReady(condition: DocumentReadyState[] = ['complete', 'interactive']) {
   return new Promise(resolve => {
     if (condition.includes(document.readyState)) {
