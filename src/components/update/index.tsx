@@ -1,4 +1,3 @@
-import { ipcRenderer } from 'electron'
 import type { ProgressInfo } from 'electron-updater'
 import { useCallback, useEffect, useState } from 'react'
 import Modal from '@/components/update/Modal'
@@ -19,7 +18,7 @@ const Update = () => {
     onOk?: () => void
   }>({
     onCancel: () => setModalOpen(false),
-    onOk: () => ipcRenderer.invoke('start-download'),
+    onOk: () => window.snipIt.startDownload(),
   })
 
   const checkUpdate = async () => {
@@ -27,7 +26,7 @@ const Update = () => {
     /**
      * @type {import('electron-updater').UpdateCheckResult | null | { message: string, error: Error }}
      */
-    const result = await ipcRenderer.invoke('check-update')
+    const result = await window.snipIt.checkUpdate()
     setProgressInfo({ percent: 0 })
     setChecking(false)
     setModalOpen(true)
@@ -37,7 +36,7 @@ const Update = () => {
     }
   }
 
-  const onUpdateCanAvailable = useCallback((_event: Electron.IpcRendererEvent, arg1: VersionInfo) => {
+  const onUpdateCanAvailable = useCallback((arg1: VersionInfo) => {
     setVersionInfo(arg1)
     setUpdateError(undefined)
     // Can be update
@@ -46,7 +45,7 @@ const Update = () => {
         ...state,
         cancelText: 'Cancel',
         okText: 'Update',
-        onOk: () => ipcRenderer.invoke('start-download'),
+        onOk: () => window.snipIt.startDownload(),
       }))
       setUpdateAvailable(true)
     } else {
@@ -54,38 +53,33 @@ const Update = () => {
     }
   }, [])
 
-  const onUpdateError = useCallback((_event: Electron.IpcRendererEvent, arg1: ErrorType) => {
+  const onUpdateError = useCallback((arg1: ErrorType) => {
     setUpdateAvailable(false)
     setUpdateError(arg1)
   }, [])
 
-  const onDownloadProgress = useCallback((_event: Electron.IpcRendererEvent, arg1: ProgressInfo) => {
+  const onDownloadProgress = useCallback((arg1: ProgressInfo) => {
     setProgressInfo(arg1)
   }, [])
 
-  const onUpdateDownloaded = useCallback((_event: Electron.IpcRendererEvent, ...args: any[]) => {
+  const onUpdateDownloaded = useCallback(() => {
     setProgressInfo({ percent: 100 })
     setModalBtn(state => ({
       ...state,
       cancelText: 'Later',
       okText: 'Install now',
-      onOk: () => ipcRenderer.invoke('quit-and-install'),
+      onOk: () => window.snipIt.quitAndInstall(),
     }))
   }, [])
 
   useEffect(() => {
-    // Get version information and whether to update
-    ipcRenderer.on('update-can-available', onUpdateCanAvailable)
-    ipcRenderer.on('update-error', onUpdateError)
-    ipcRenderer.on('download-progress', onDownloadProgress)
-    ipcRenderer.on('update-downloaded', onUpdateDownloaded)
-
-    return () => {
-      ipcRenderer.off('update-can-available', onUpdateCanAvailable)
-      ipcRenderer.off('update-error', onUpdateError)
-      ipcRenderer.off('download-progress', onDownloadProgress)
-      ipcRenderer.off('update-downloaded', onUpdateDownloaded)
-    }
+    const cleanup = [
+      window.snipIt.onUpdateAvailable(onUpdateCanAvailable),
+      window.snipIt.onUpdateError(onUpdateError),
+      window.snipIt.onDownloadProgress(onDownloadProgress),
+      window.snipIt.onUpdateDownloaded(onUpdateDownloaded),
+    ];
+    return () => cleanup.forEach(unsubscribe => unsubscribe());
   }, [])
 
   return (
@@ -131,3 +125,4 @@ const Update = () => {
 }
 
 export default Update
+
