@@ -13,4 +13,6 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm audit --audit-level=high
       - run: npm run test:security
+      - run: npx electron-builder --win --dir --publish never
